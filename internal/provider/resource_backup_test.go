@@ -263,10 +263,21 @@ resource "kkp_cluster_backup_schedule" "s" {
 				ImportStateVerifyIgnore: []string{"ttl", "timeouts"},
 			},
 			{
+				// That spelling does not replace the imported schedule.
+				ResourceName: addr, ImportState: true, ImportStateKind: resource.ImportBlockWithID,
+				ImportStateIdFunc: importID(addr, "project_id", "cluster_id", "id"),
+			},
+			{
 				ResourceName: "kkp_cluster.c", ImportState: true, ImportStateVerify: true,
 				ImportStateIdFunc: importID("kkp_cluster.c", "project_id", "id"),
 				ImportStateVerifyIgnore: []string{"openstack.username", "openstack.password", "openstack.domain", "openstack.project",
 					"delete_volumes_on_destroy", "timeouts", "ssh_key_ids"},
+			},
+			{
+				// A different duration does.
+				Config:           cfg(true, schedule(`schedule = "0 3 * * *"`+"\n"+`ttl = "48h"`+"\n"+`included_namespaces = ["shop"]`+"\n"+`match_labels = { app = "web" }`)),
+				ConfigPlanChecks: expectAction(addr, plancheck.ResourceActionDestroyBeforeCreate),
+				Check:            resource.TestCheckResourceAttr(addr, "ttl", "48h"),
 			},
 			{
 				Config:           cfg(true, schedule(`schedule = "@daily"`)),

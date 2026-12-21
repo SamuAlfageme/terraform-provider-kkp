@@ -473,7 +473,7 @@ func (r *clusterBackupScheduleResource) Schema(ctx context.Context, _ resource.S
 			"match_labels": schema.MapAttribute{Optional: true, ElementType: types.StringType, MarkdownDescription: "Only back up objects with all of these labels.",
 				PlanModifiers: []planmodifier.Map{mapplanmodifier.RequiresReplace()}, Validators: []validator.Map{mapvalidator.SizeAtLeast(1)}},
 			"ttl": schema.StringAttribute{Optional: true, MarkdownDescription: "How long to keep each backup, e.g. `720h`. Defaults to Velero's default (30 days).",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, Validators: []validator.String{durationValidator{}}},
+				PlanModifiers: []planmodifier.String{keepEquivalent{sameDuration}, stringplanmodifier.RequiresReplace()}, Validators: []validator.String{durationValidator{}}},
 			"default_volumes_to_fs_backup": schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(true),
 				MarkdownDescription: "Back up the files of all pod volumes. Defaults to `true`, as in the KKP dashboard.",
 				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.RequiresReplace()}},
