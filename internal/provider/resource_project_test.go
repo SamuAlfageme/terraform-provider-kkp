@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/SamuAlfageme/terraform-provider-kkp/internal/kkpmock"
@@ -101,6 +102,23 @@ resource "kkp_ssh_key" "k" {
 				ImportStateVerify: true,
 				// KKP trims the key; the configured value keeps its trailing newline.
 				ImportStateVerifyIgnore: []string{"public_key"},
+			},
+			{
+				// The newline does not replace the imported key.
+				ResourceName:      "kkp_ssh_key.k",
+				ImportState:       true,
+				ImportStateKind:   resource.ImportBlockWithID,
+				ImportStateIdFunc: importID("kkp_ssh_key.k", "project_id", "id"),
+			},
+			{
+				// Another key does.
+				Config: providerConfig(s, token, "") + fmt.Sprintf(`
+resource "kkp_ssh_key" "k" {
+  name       = "laptop"
+  public_key = %q
+}`, testPublicKey(2)),
+				ConfigPlanChecks: expectAction("kkp_ssh_key.k", plancheck.ResourceActionDestroyBeforeCreate),
+				Check:            resource.TestCheckResourceAttr("kkp_ssh_key.k", "public_key", testPublicKey(2)),
 			},
 			{
 				Config: providerConfig(s, token, "") + `

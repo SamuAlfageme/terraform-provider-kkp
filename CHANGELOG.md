@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `kkp_cluster`: the `k8c.io/cluster-backup-installed` label that KKP adds when backups are enabled is ignored. The provider planned to remove it, which would keep KKP from uninstalling Velero later.
+- `kkp_ssh_key`: a `public_key` that differs from the stored key only in surrounding whitespace, such as the trailing newline of `file("id_ed25519.pub")`, no longer replaces the key after an import.
 
 ## [0.1.2] - 2026-11-24
 

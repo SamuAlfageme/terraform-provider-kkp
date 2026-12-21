@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/SamuAlfageme/terraform-provider-kkp/internal/client"
@@ -232,3 +233,29 @@ func groupRole(group, projectID string) string {
 func ptr[T any](v T) *T { return &v }
 
 type diagsT = diag.Diagnostics
+
+// keepEquivalent keeps the value from state when the planned one means the same to KKP. Imports store KKP's
+// spelling, which may differ from the configured one. List it before RequiresReplace, which compares the result.
+type keepEquivalent struct {
+	same func(a, b string) bool
+}
+
+func (keepEquivalent) Description(context.Context) string {
+	return "Keeps the value from state when the configured one is equivalent."
+}
+
+func (m keepEquivalent) MarkdownDescription(ctx context.Context) string { return m.Description(ctx) }
+
+func (m keepEquivalent) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if known(req.StateValue) && known(req.PlanValue) && m.same(req.StateValue.ValueString(), req.PlanValue.ValueString()) {
+		resp.PlanValue = req.StateValue
+	}
+}
+
+func sameTrimmed(a, b string) bool { return strings.TrimSpace(a) == strings.TrimSpace(b) }
+
+func sameDuration(a, b string) bool {
+	x, errX := time.ParseDuration(a)
+	y, errY := time.ParseDuration(b)
+	return errX == nil && errY == nil && x == y
+}
