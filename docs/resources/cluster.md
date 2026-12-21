@@ -4,14 +4,14 @@ page_title: "kkp_cluster Resource - kkp"
 subcategory: ""
 description: |-
   A KKP user cluster on OpenStack, AWS, Azure, Google Cloud, Hetzner or DigitalOcean: set the block of the datacenter's cloud provider. Worker nodes are managed separately with kkp_machine_deployment.
-  KKP only accepts in-place changes to some fields (name, labels, version, expose strategy, CNI version, proxy mode, Konnectivity, allowed IP ranges, audit logging, admission plugins, OPA, Kyverno, MLA, the Kubernetes dashboard and cloud credentials); the provider replaces the cluster when anything else changes. Upgrade the control plane one minor version at a time, and keep machine deployments within KKP's kubelet version skew.
+  KKP only accepts in-place changes to some fields (name, labels, version, expose strategy, CNI version, proxy mode, Konnectivity, allowed IP ranges, audit logging, admission plugins, OPA, Kyverno, MLA, the Kubernetes dashboard, backups and cloud credentials); the provider replaces the cluster when anything else changes. Upgrade the control plane one minor version at a time, and keep machine deployments within KKP's kubelet version skew.
 ---
 
 # kkp_cluster (Resource)
 
 A KKP user cluster on OpenStack, AWS, Azure, Google Cloud, Hetzner or DigitalOcean: set the block of the datacenter's cloud provider. Worker nodes are managed separately with `kkp_machine_deployment`.
 
-KKP only accepts in-place changes to some fields (name, labels, version, expose strategy, CNI version, proxy mode, Konnectivity, allowed IP ranges, audit logging, admission plugins, OPA, Kyverno, MLA, the Kubernetes dashboard and cloud credentials); the provider replaces the cluster when anything else changes. Upgrade the control plane one minor version at a time, and keep machine deployments within KKP's kubelet version skew.
+KKP only accepts in-place changes to some fields (name, labels, version, expose strategy, CNI version, proxy mode, Konnectivity, allowed IP ranges, audit logging, admission plugins, OPA, Kyverno, MLA, the Kubernetes dashboard, backups and cloud credentials); the provider replaces the cluster when anything else changes. Upgrade the control plane one minor version at a time, and keep machine deployments within KKP's kubelet version skew.
 
 ## Example Usage
 
@@ -78,6 +78,7 @@ resource "kkp_cluster" "hetzner" {
 - `audit_policy_preset` (String) Audit policy preset: `metadata`, `recommended` or `minimal`.
 - `aws` (Attributes) AWS cluster settings. Set the block of the datacenter's cloud provider, and only that one. (see [below for nested schema](#nestedatt--aws))
 - `azure` (Attributes) Azure cluster settings. Set the block of the datacenter's cloud provider, and only that one. (see [below for nested schema](#nestedatt--azure))
+- `backup_storage_location` (String) Enables user cluster backups (Velero) and stores them in this location, a `kkp_cluster_backup_storage_location.id` of the same project. Can be changed in place. Removing it disables backups: KKP uninstalls Velero from the cluster, backup schedules included. Enterprise Edition.
 - `cni_type` (String) CNI plugin: `cilium`, `canal` or `none`. Defaults to KKP's choice (Cilium).
 - `cni_version` (String) CNI plugin version. Defaults to KKP's default for the plugin; can be upgraded in place.
 - `credential_preset` (String) Name of a KKP preset to take the cloud credentials from, instead of setting them in the cloud block.
@@ -90,7 +91,7 @@ resource "kkp_cluster" "hetzner" {
 - `konnectivity` (Boolean) Use Konnectivity for control plane to node traffic.
 - `kubernetes_dashboard` (Boolean) Deploy the Kubernetes dashboard.
 - `kyverno` (Boolean) Enable Kyverno (Enterprise Edition).
-- `labels` (Map of String) Labels. Labels KKP manages itself (`project-id`, `is-credential-preset`, `worker-name`) and `app.kubernetes.io/managed-by` (set by project portals) are ignored.
+- `labels` (Map of String) Labels. Labels KKP manages itself (`project-id`, `is-credential-preset`, `worker-name`, `k8c.io/cluster-backup-installed`) and `app.kubernetes.io/managed-by` (set by project portals) are ignored.
 - `mla_logging` (Boolean) Enable user cluster logging (MLA).
 - `mla_monitoring` (Boolean) Enable user cluster monitoring (MLA).
 - `node_local_dns_cache` (Boolean) Run NodeLocal DNSCache on the nodes.

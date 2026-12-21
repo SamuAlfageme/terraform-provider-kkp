@@ -28,7 +28,8 @@ var (
 
 // Labels KKP manages on clusters; they never show up in, or get removed from, the labels attribute.
 var systemClusterLabels = []string{"project-id", "is-credential-preset", "worker-name",
-	"app.kubernetes.io/managed-by"} // set by project portals such as the Switch Cloud Portal
+	"app.kubernetes.io/managed-by",    // set by project portals such as the Switch Cloud Portal
+	"k8c.io/cluster-backup-installed"} // KKP finds the Velero components it has to uninstall by it
 
 func newClusterResource() resource.Resource { return &clusterResource{} }
 
@@ -61,6 +62,7 @@ type clusterModel struct {
 	MLAMonitoring            types.Bool     `tfsdk:"mla_monitoring"`
 	UserSSHKeyAgent          types.Bool     `tfsdk:"user_ssh_key_agent"`
 	SSHKeyIDs                types.Set      `tfsdk:"ssh_key_ids"`
+	BackupStorageLocation    types.String   `tfsdk:"backup_storage_location"`
 	OpenStack                types.Object   `tfsdk:"openstack"`
 	AWS                      types.Object   `tfsdk:"aws"`
 	Azure                    types.Object   `tfsdk:"azure"`
@@ -133,7 +135,7 @@ func (r *clusterResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 		MarkdownDescription: "A KKP user cluster on OpenStack, AWS, Azure, Google Cloud, Hetzner or DigitalOcean: set the block of the " +
 			"datacenter's cloud provider. Worker nodes are managed separately with `kkp_machine_deployment`.\n\nKKP only accepts in-place changes to some fields (name, labels, version, " +
 			"expose strategy, CNI version, proxy mode, Konnectivity, allowed IP ranges, audit logging, admission plugins, " +
-			"OPA, Kyverno, MLA, the Kubernetes dashboard and cloud credentials); the provider replaces the cluster when " +
+			"OPA, Kyverno, MLA, the Kubernetes dashboard, backups and cloud credentials); the provider replaces the cluster when " +
 			"anything else changes. Upgrade the control plane one minor version at a time, and keep machine deployments " +
 			"within KKP's kubelet version skew.",
 		Attributes: map[string]schema.Attribute{
@@ -144,7 +146,7 @@ func (r *clusterResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 			"version":           schema.StringAttribute{Required: true, MarkdownDescription: "Kubernetes version of the control plane, e.g. `1.32.5`. See `kkp_kubernetes_versions`."},
 			"credential_preset": replaceString(false, "Name of a KKP preset to take the cloud credentials from, instead of setting them in the cloud block."),
 			"labels": schema.MapAttribute{Optional: true, ElementType: types.StringType,
-				MarkdownDescription: "Labels. Labels KKP manages itself (`project-id`, `is-credential-preset`, `worker-name`) and `app.kubernetes.io/managed-by` (set by project portals) are ignored."},
+				MarkdownDescription: "Labels. Labels KKP manages itself (`project-id`, `is-credential-preset`, `worker-name`, `k8c.io/cluster-backup-installed`) and `app.kubernetes.io/managed-by` (set by project portals) are ignored."},
 			"expose_strategy": computedString("How the API server is exposed: `NodePort`, `LoadBalancer` or `Tunneling`. Defaults to the seed's setting.", false,
 				stringvalidator.OneOf("NodePort", "LoadBalancer", "Tunneling")),
 			"cni_type":      computedString("CNI plugin: `cilium`, `canal` or `none`. Defaults to KKP's choice (Cilium).", true, stringvalidator.OneOf("cilium", "canal", "none")),
@@ -168,6 +170,10 @@ func (r *clusterResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 			"user_ssh_key_agent":   computedBool("Run KKP's user SSH key agent, which syncs `ssh_key_ids` to the nodes. Cannot be changed after creation.", true),
 			"ssh_key_ids": schema.SetAttribute{Optional: true, ElementType: types.StringType,
 				MarkdownDescription: "IDs of project SSH keys (`kkp_ssh_key.id`) to put on the nodes."},
+			"backup_storage_location": schema.StringAttribute{Optional: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
+				MarkdownDescription: "Enables user cluster backups (Velero) and stores them in this location, a " +
+					"`kkp_cluster_backup_storage_location.id` of the same project. Can be changed in place. Removing it disables backups: " +
+					"KKP uninstalls Velero from the cluster, backup schedules included. Enterprise Edition."},
 			"delete_volumes_on_destroy":        defaultBool("Delete the cluster's persistent volumes when the cluster is destroyed.", false),
 			"delete_load_balancers_on_destroy": defaultBool("Delete the cluster's load balancers when the cluster is destroyed.", false),
 			"wait_for_ready":                   defaultBool("Wait until the control plane is healthy after create and upgrade.", true),
@@ -253,6 +259,9 @@ func (r *clusterResource) build(ctx context.Context, m *clusterModel, diags *dia
 	if known(m.AuditLogging) || known(m.AuditPolicyPreset) {
 		spec.AuditLogging = &client.AuditLogging{Enabled: m.AuditLogging.ValueBool(), PolicyPreset: m.AuditPolicyPreset.ValueString()}
 	}
+	if v := m.BackupStorageLocation.ValueString(); v != "" {
+		spec.BackupConfig = &client.BackupConfig{BackupStorageLocation: &client.LocalObjectReference{Name: v}}
+	}
 	if known(m.MLALogging) || known(m.MLAMonitoring) {
 		spec.MLA = &client.MLASettings{LoggingEnabled: m.MLALogging.ValueBool(), MonitoringEnabled: m.MLAMonitoring.ValueBool()}
 	}
@@ -316,6 +325,10 @@ func (r *clusterResource) fill(m *clusterModel, projectID string, c *client.Clus
 	m.MLALogging, m.MLAMonitoring = types.BoolValue(mla.LoggingEnabled), types.BoolValue(mla.MonitoringEnabled)
 	m.UserSSHKeyAgent = types.BoolValue(s.EnableUserSSHKeyAgent != nil && *s.EnableUserSSHKeyAgent)
 	m.SSHKeyIDs = setValue(sshKeys, m.SSHKeyIDs)
+	m.BackupStorageLocation = types.StringNull()
+	if b := s.BackupConfig; b != nil && b.BackupStorageLocation != nil {
+		m.BackupStorageLocation = strOrNull(b.BackupStorageLocation.Name)
+	}
 
 	for _, d := range clusterClouds {
 		o := m.clouds()[d.Name]
@@ -520,6 +533,12 @@ func (r *clusterResource) Update(ctx context.Context, req resource.UpdateRequest
 	} {
 		if changedBool(v[0], v[1]) {
 			spec[key] = map[string]any{"enabled": v[0].ValueBool()}
+		}
+	}
+	if !plan.BackupStorageLocation.Equal(state.BackupStorageLocation) {
+		spec["backupConfig"] = nil
+		if v := plan.BackupStorageLocation.ValueString(); v != "" {
+			spec["backupConfig"] = map[string]any{"backupStorageLocation": map[string]any{"name": v}}
 		}
 	}
 	if changedBool(plan.MLALogging, state.MLALogging) || changedBool(plan.MLAMonitoring, state.MLAMonitoring) {

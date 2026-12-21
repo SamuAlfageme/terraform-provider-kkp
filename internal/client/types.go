@@ -195,7 +195,7 @@ type ClusterSpec struct {
 	MachineNetworks          []map[string]any   `json:"machineNetworks,omitempty"`
 	PodNodeSelectorConfig    map[string]string  `json:"podNodeSelectorAdmissionPluginConfig,omitempty"`
 	ServiceAccount           map[string]any     `json:"serviceAccount,omitempty"`
-	BackupConfig             map[string]any     `json:"backupConfig,omitempty"`
+	BackupConfig             *BackupConfig      `json:"backupConfig,omitempty"`
 	KubeLB                   map[string]any     `json:"kubelb,omitempty"`
 	EventRateLimitConfig     map[string]any     `json:"eventRateLimitConfig,omitempty"`
 	OIDC                     map[string]any     `json:"oidc,omitempty"`
@@ -372,4 +372,65 @@ type Permission struct {
 	Scope       string `json:"scope"`
 	RoleRefName string `json:"roleRefName"`
 	Namespace   string `json:"namespace"`
+}
+
+// BackupConfig turns on user cluster backups (Velero): it names a ClusterBackupStorageLocation of the project.
+type BackupConfig struct {
+	BackupStorageLocation *LocalObjectReference `json:"backupStorageLocation,omitempty"`
+}
+
+type LocalObjectReference struct {
+	Name string `json:"name"`
+}
+
+type EtcdBackupConfig struct {
+	ObjectMeta
+	Spec EtcdBackupConfigSpec `json:"spec"`
+}
+
+type EtcdBackupConfigSpec struct {
+	ClusterID   string `json:"clusterId"`
+	Schedule    string `json:"schedule,omitempty"`
+	Keep        *int64 `json:"keep,omitempty"`
+	Destination string `json:"destination,omitempty"`
+}
+
+type S3Credentials struct {
+	AccessKeyID     string `json:"accessKeyId,omitempty"`
+	SecretAccessKey string `json:"secretAccessKey,omitempty"`
+}
+
+// BackupStorageLocation is a project's ClusterBackupStorageLocation. Name is "<display name>-<project id>".
+// Spec is a Velero BackupStorageLocationSpec, kept as plain JSON so that an update can send back the fields
+// the provider does not know.
+type BackupStorageLocation struct {
+	Name        string         `json:"name"`
+	DisplayName string         `json:"displayName"`
+	Spec        map[string]any `json:"spec"`
+}
+
+// ClusterBackupSchedule is what KKP answers to a GET: the Velero Schedule object from the user cluster.
+type ClusterBackupSchedule struct {
+	Metadata struct {
+		Name              string `json:"name"`
+		CreationTimestamp string `json:"creationTimestamp"`
+	} `json:"metadata"`
+	Spec ClusterBackupScheduleSpec `json:"spec"`
+}
+
+type ClusterBackupScheduleSpec struct {
+	Schedule string                `json:"schedule"`
+	Template ClusterBackupTemplate `json:"template"`
+}
+
+type ClusterBackupTemplate struct {
+	StorageLocation          string         `json:"storageLocation,omitempty"`
+	IncludedNamespaces       []string       `json:"includedNamespaces,omitempty"`
+	LabelSelector            *LabelSelector `json:"labelSelector,omitempty"`
+	TTL                      string         `json:"ttl,omitempty"`
+	DefaultVolumesToFsBackup *bool          `json:"defaultVolumesToFsBackup,omitempty"`
+}
+
+type LabelSelector struct {
+	MatchLabels map[string]string `json:"matchLabels,omitempty"`
 }

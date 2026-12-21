@@ -38,6 +38,8 @@ resource "kkp_machine_deployment" "workers" {
 | SSH keys | [`kkp_ssh_key`](docs/resources/ssh_key.md) | – |
 | Service accounts and tokens | [`kkp_service_account`](docs/resources/service_account.md), [`kkp_service_account_token`](docs/resources/service_account_token.md) | – |
 | Service accounts in user clusters | [`kkp_cluster_service_account`](docs/resources/cluster_service_account.md) | – |
+| Etcd backups | [`kkp_etcd_backup_config`](docs/resources/etcd_backup_config.md) | – |
+| User cluster backups (Enterprise Edition) | [`kkp_cluster_backup_storage_location`](docs/resources/cluster_backup_storage_location.md), [`kkp_cluster_backup_schedule`](docs/resources/cluster_backup_schedule.md) | – |
 | Project members | [`kkp_project_member`](docs/resources/project_member.md) | – |
 | Datacenters, versions | – | [`kkp_datacenter`](docs/data-sources/datacenter.md), [`kkp_datacenters`](docs/data-sources/datacenters.md), [`kkp_kubernetes_versions`](docs/data-sources/kubernetes_versions.md) |
 
@@ -46,6 +48,7 @@ resource "kkp_machine_deployment" "workers" {
 * Waits for KKP's asynchronous reconciliation: active projects, healthy control planes, available replicas, finished deletions
 * Retries machine deployment creation while KKP still answers 503 for a provisioning cluster
 * In-place updates only where KKP really applies them; replacement for fields KKP silently ignores on PATCH
+* Etcd and user cluster backup schedules (see the [backup guide](docs/guides/backups.md))
 * Import support for every resource except tokens (KKP shows a token only once)
 
 ## Compatibility

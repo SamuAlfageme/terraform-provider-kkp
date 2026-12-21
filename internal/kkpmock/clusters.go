@@ -274,7 +274,8 @@ func registerClusterRoutes() {
 		for k, v := range obj(in, "annotations") {
 			annotations[k] = v
 		}
-		c := &cluster{projectID: str(p.Obj, "id"), sshKeys: map[string]bool{}, mds: map[string]*md{}, sas: map[string]*clusterSA{}, bindings: newBindings()}
+		c := &cluster{projectID: str(p.Obj, "id"), sshKeys: map[string]bool{}, mds: map[string]*md{}, sas: map[string]*clusterSA{}, bindings: newBindings(),
+			etcdBackups: map[string]map[string]any{}, schedules: map[string]map[string]any{}}
 		c.Obj = map[string]any{"id": id, "name": in["name"], "type": "kubernetes", "creationTimestamp": now(),
 			"annotations": annotations, "spec": spec,
 			"status": map[string]any{"version": version, "url": fmt.Sprintf("https://%s.europe.kkp.example.com:6443", id)}}
@@ -286,6 +287,7 @@ func registerClusterRoutes() {
 		}
 		defaultCloud(c)
 		stripCredentials(c)
+		reconcileBackup(c)
 		p.clusters[id] = c
 		return 201, c.Obj, nil
 	})
@@ -370,6 +372,7 @@ func registerClusterRoutes() {
 		obj(c.Obj, "status")["version"] = str(oldSpec, "version")
 		defaultCloud(c)
 		stripCredentials(c)
+		reconcileBackup(c)
 		return 200, c.Obj, nil
 	})
 	handle("DELETE", cid, func(s *Server, r *http.Request, a args, b body, sa string) (int, any, *apiErr) {

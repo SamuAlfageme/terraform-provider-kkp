@@ -152,6 +152,21 @@ func IsForbidden(err error) bool { return hasStatus(err, http.StatusForbidden) }
 // ("Cluster components are not ready yet").
 func IsUnavailable(err error) bool { return hasStatus(err, http.StatusServiceUnavailable) }
 
+// IsVeleroMissing reports whether err means that the user cluster does not have Velero's CRDs or namespace: KKP
+// installs them some time after backups are enabled on the cluster and removes them when backups are disabled.
+func IsVeleroMissing(err error) bool {
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+	for _, s := range []string{"no matches for kind", `namespaces "velero" not found`, "could not find the requested resource"} {
+		if strings.Contains(apiErr.Message, s) {
+			return true
+		}
+	}
+	return false
+}
+
 // IsConflict reports whether err is a 409.
 func IsConflict(err error) bool { return hasStatus(err, http.StatusConflict) }
 
