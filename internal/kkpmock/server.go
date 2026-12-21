@@ -12,6 +12,9 @@
 //   - service account tokens cannot create projects;
 //   - a cluster service account's token secret is filled in one kubeconfig poll after it is created, and only
 //     cluster-admin, edit and view have bindings to add subjects to;
+//   - PATCH on an etcd backup config or a backup storage location replaces the spec instead of merging;
+//   - enabling backups on a cluster adds a system label and installs Velero, whose schedules are refused until then
+//     and gone when backups are disabled;
 //   - KKP fills in fields it was not sent: NodePort IP ranges on clusters, system labels and cloud tags, the
 //     datacenter's availability zone and a default operating system profile on machine deployments.
 package kkpmock
@@ -66,6 +69,9 @@ type project struct {
 	saTokens map[string]map[string]map[string]any
 	members  map[string]map[string]any
 	clusters map[string]*cluster
+	// cbsls are the backup storage locations by name; cbslCreds their credentials, which are never listed.
+	cbsls     map[string]map[string]any
+	cbslCreds map[string]map[string]any
 }
 
 type cluster struct {
@@ -78,6 +84,11 @@ type cluster struct {
 	// sas are the cluster service accounts by "<namespace>/<name>"; bindings map a cluster role to its subjects.
 	sas      map[string]*clusterSA
 	bindings map[string]map[string]bool
+	// etcdBackups are the etcd backup configs by ID; schedules the Velero schedules by name.
+	etcdBackups map[string]map[string]any
+	schedules   map[string]map[string]any
+	// veleroPolls is how many schedule creations still find Velero not installed after backups were enabled.
+	veleroPolls int
 }
 
 type md struct {
@@ -176,7 +187,8 @@ func (s *Server) newProject(name string, labels map[string]any) *project {
 		obj["labels"] = labels
 	}
 	p := &project{Obj: obj, sshKeys: map[string]map[string]any{}, sas: map[string]map[string]any{},
-		saTokens: map[string]map[string]map[string]any{}, members: map[string]map[string]any{}, clusters: map[string]*cluster{}}
+		saTokens: map[string]map[string]map[string]any{}, members: map[string]map[string]any{}, clusters: map[string]*cluster{},
+		cbsls: map[string]map[string]any{}, cbslCreds: map[string]map[string]any{}}
 	p.members["admin"] = map[string]any{"id": "admin", "name": "Admin", "email": "admin@example.com", "creationTimestamp": now(),
 		"projects": []any{map[string]any{"id": id, "group": "owners-" + id}}}
 	s.projects[id] = p

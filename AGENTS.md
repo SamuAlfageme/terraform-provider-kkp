@@ -54,6 +54,11 @@ These are mirrored in `internal/kkpmock`; keep the fake in sync when you add an 
 - The cluster SSH key detach route is `/api/v2/projects/{p}/clusters/{c}/sshkeys/{key}`; swagger.json lists it without `/v2`.
 - `GET /api/v2/projects/{p}/clusters` only fills `machineDeploymentCount` with `?show_dm_count=true`.
 
+- PATCH on an etcd backup config and on a cluster backup storage location does not merge: the body replaces the spec. Send all of it, and for storage locations start from the current spec.
+- Deleting an etcd backup config deletes its backups; the config stays visible with a `deletionTimestamp` until then.
+- `spec.config` must be set when creating a cluster backup storage location: KKP writes its default checksum algorithm into it and panics on a missing map. `caCert` is base64. The location's name comes back as `<name>-<project id>`.
+- Enabling backups on a cluster (`spec.backupConfig`) installs Velero asynchronously. Until then the schedule routes answer 500 "no matches for kind" or 404 `namespaces "velero" not found` (`client.IsVeleroMissing`). KKP labels the cluster `k8c.io/cluster-backup-installed`; never remove that label, or KKP will not uninstall Velero.
+- The `clusterbackup`, `clusterrestore` and `clusterbackupschedule` routes are not in swagger.json; see `routes_v2.go`. Schedules have no update route.
 - Every cloud's credentials are stripped from responses the same way. GCP's `serviceAccount` is the key JSON, base64 encoded.
 - A machine deployment's cloud must be the cluster's, and the cluster's cloud block must be the datacenter's provider.
 

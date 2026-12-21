@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Resource `kkp_etcd_backup_config`: scheduled backups of a cluster's etcd.
+- Resource `kkp_cluster_backup_storage_location`: an S3 bucket for user cluster backups (Enterprise Edition).
+- Resource `kkp_cluster_backup_schedule`: scheduled backups of the workloads and volumes in a user cluster (Enterprise Edition).
+- Guide "Backing up clusters".
+- `kkp_cluster`: `backup_storage_location` enables user cluster backups. If backups were enabled outside of the provider, set it before the next apply: leaving it out disables them.
+
+### Fixed
+
+- `kkp_cluster`: the `k8c.io/cluster-backup-installed` label that KKP adds when backups are enabled is ignored. The provider planned to remove it, which would keep KKP from uninstalling Velero later.
+
 ## [0.1.2] - 2026-11-24
 
 ### Added

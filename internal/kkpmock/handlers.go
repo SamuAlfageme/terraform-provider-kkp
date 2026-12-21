@@ -311,6 +311,7 @@ func init() {
 
 	registerClusterRoutes()
 	registerClusterSARoutes()
+	registerBackupRoutes()
 }
 
 func findDC(name string) map[string]any {

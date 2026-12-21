@@ -186,6 +186,9 @@ func (p *kkpProvider) Resources(_ context.Context) []func() resource.Resource {
 		newClusterResource,
 		newMachineDeploymentResource,
 		newClusterServiceAccountResource,
+		newEtcdBackupConfigResource,
+		newBackupStorageLocationResource,
+		newClusterBackupScheduleResource,
 	}
 }
 

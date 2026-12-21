@@ -373,3 +373,81 @@ func (c *Client) BindClusterRole(ctx context.Context, projectID, clusterID, role
 func (c *Client) UnbindClusterRole(ctx context.Context, projectID, clusterID, role string, subject ClusterRoleUser) error {
 	return c.do(ctx, request{method: http.MethodDelete, path: clusterBindingsPath(projectID, clusterID, role), body: subject}, nil)
 }
+
+// Etcd backups of the cluster's control plane.
+
+func etcdBackupsPath(projectID, clusterID string) string {
+	return clusterPath(projectID, clusterID) + "/etcdbackupconfigs"
+}
+
+func (c *Client) GetEtcdBackupConfig(ctx context.Context, projectID, clusterID, id string) (*EtcdBackupConfig, error) {
+	var out EtcdBackupConfig
+	return &out, c.get(ctx, etcdBackupsPath(projectID, clusterID)+"/"+esc(id), &out)
+}
+
+func (c *Client) CreateEtcdBackupConfig(ctx context.Context, projectID, clusterID, name string, spec EtcdBackupConfigSpec) (*EtcdBackupConfig, error) {
+	var out EtcdBackupConfig
+	return &out, c.post(ctx, etcdBackupsPath(projectID, clusterID), map[string]any{"name": name, "spec": spec}, &out)
+}
+
+// UpdateEtcdBackupConfig sends the whole spec: the PATCH handler does not merge, it overwrites the schedule, the
+// number of kept backups and the destination with whatever the body holds.
+func (c *Client) UpdateEtcdBackupConfig(ctx context.Context, projectID, clusterID, id string, spec EtcdBackupConfigSpec) (*EtcdBackupConfig, error) {
+	var out EtcdBackupConfig
+	return &out, c.mergePatch(ctx, etcdBackupsPath(projectID, clusterID)+"/"+esc(id), spec, &out)
+}
+
+// DeleteEtcdBackupConfig also makes KKP delete the backups the config has taken.
+func (c *Client) DeleteEtcdBackupConfig(ctx context.Context, projectID, clusterID, id string) error {
+	return c.delete(ctx, etcdBackupsPath(projectID, clusterID)+"/"+esc(id), nil)
+}
+
+// Cluster backup storage locations: S3 buckets for user cluster backups (Enterprise Edition).
+
+func backupStorageLocationsPath(projectID string) string {
+	return fmt.Sprintf("/api/v2/projects/%s/clusterbackupstoragelocation", esc(projectID))
+}
+
+func (c *Client) GetBackupStorageLocation(ctx context.Context, projectID, name string) (*BackupStorageLocation, error) {
+	var out BackupStorageLocation
+	return &out, c.get(ctx, backupStorageLocationsPath(projectID)+"/"+esc(name), &out)
+}
+
+// CreateBackupStorageLocation needs a non-nil spec.config: KKP writes its default checksum algorithm into it.
+func (c *Client) CreateBackupStorageLocation(ctx context.Context, projectID, name string, spec map[string]any, creds S3Credentials) (*BackupStorageLocation, error) {
+	var out BackupStorageLocation
+	body := map[string]any{"name": name, "cbslSpec": spec, "credentials": creds}
+	return &out, c.post(ctx, backupStorageLocationsPath(projectID), body, &out)
+}
+
+// UpdateBackupStorageLocation replaces the whole spec: the PATCH handler does not merge.
+func (c *Client) UpdateBackupStorageLocation(ctx context.Context, projectID, name string, spec map[string]any, creds S3Credentials) (*BackupStorageLocation, error) {
+	var out BackupStorageLocation
+	body := map[string]any{"cbslSpec": spec, "credentials": creds}
+	return &out, c.mergePatch(ctx, backupStorageLocationsPath(projectID)+"/"+esc(name), body, &out)
+}
+
+func (c *Client) DeleteBackupStorageLocation(ctx context.Context, projectID, name string) error {
+	return c.delete(ctx, backupStorageLocationsPath(projectID)+"/"+esc(name), nil)
+}
+
+// Cluster backup schedules: Velero Schedules in the user cluster (Enterprise Edition). swagger.json does not list
+// these routes; see routes_v2.go. There is no route to change a schedule.
+
+func backupSchedulesPath(projectID, clusterID string) string {
+	return clusterPath(projectID, clusterID) + "/clusterbackupschedule"
+}
+
+func (c *Client) GetClusterBackupSchedule(ctx context.Context, projectID, clusterID, name string) (*ClusterBackupSchedule, error) {
+	var out ClusterBackupSchedule
+	return &out, c.get(ctx, backupSchedulesPath(projectID, clusterID)+"/"+esc(name), &out)
+}
+
+// CreateClusterBackupSchedule fails until KKP has installed Velero in the cluster, see IsVeleroMissing.
+func (c *Client) CreateClusterBackupSchedule(ctx context.Context, projectID, clusterID, name string, spec ClusterBackupScheduleSpec) error {
+	return c.post(ctx, backupSchedulesPath(projectID, clusterID), map[string]any{"name": name, "spec": spec}, nil)
+}
+
+func (c *Client) DeleteClusterBackupSchedule(ctx context.Context, projectID, clusterID, name string) error {
+	return c.delete(ctx, backupSchedulesPath(projectID, clusterID)+"/"+esc(name), nil)
+}
