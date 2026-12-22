@@ -374,6 +374,110 @@ func (c *Client) UnbindClusterRole(ctx context.Context, projectID, clusterID, ro
 	return c.do(ctx, request{method: http.MethodDelete, path: clusterBindingsPath(projectID, clusterID, role), body: subject}, nil)
 }
 
+// ListClusterRoleBindings lists the cluster role bindings KKP manages in the cluster, with their subjects.
+func (c *Client) ListClusterRoleBindings(ctx context.Context, projectID, clusterID string) ([]ClusterRoleBinding, error) {
+	var out []ClusterRoleBinding
+	return out, c.get(ctx, clusterPath(projectID, clusterID)+"/clusterbindings", &out)
+}
+
+// BindClusterRoleSubject is BindClusterRole, returning the binding so that the subject's name as KKP stored it
+// (with an OIDC groups prefix) can be read.
+func (c *Client) BindClusterRoleSubject(ctx context.Context, projectID, clusterID, role string, subject ClusterRoleUser) (*ClusterRoleBinding, error) {
+	var out ClusterRoleBinding
+	return &out, c.post(ctx, clusterBindingsPath(projectID, clusterID, role), subject, &out)
+}
+
+// Namespaced role bindings. KKP creates the binding for a role on the first subject; the role must exist in the
+// namespace (404 otherwise).
+
+func roleBindingsPath(projectID, clusterID, namespace, role string) string {
+	return clusterPath(projectID, clusterID) + "/roles/" + esc(namespace) + "/" + esc(role) + "/bindings"
+}
+
+// ListRoleBindings lists the role bindings KKP manages in all namespaces of the cluster.
+func (c *Client) ListRoleBindings(ctx context.Context, projectID, clusterID string) ([]RoleBinding, error) {
+	var out []RoleBinding
+	return out, c.get(ctx, clusterPath(projectID, clusterID)+"/bindings", &out)
+}
+
+// BindRole adds a subject to the role's binding in the namespace. KKP answers 400 if it is already bound.
+func (c *Client) BindRole(ctx context.Context, projectID, clusterID, namespace, role string, subject ClusterRoleUser) (*RoleBinding, error) {
+	var out RoleBinding
+	return &out, c.post(ctx, roleBindingsPath(projectID, clusterID, namespace, role), subject, &out)
+}
+
+// UnbindRole removes a subject from the role's binding (a DELETE with a body). KKP answers 400 "the role binding
+// not found" when the role has no binding in the namespace.
+func (c *Client) UnbindRole(ctx context.Context, projectID, clusterID, namespace, role string, subject ClusterRoleUser) error {
+	return c.do(ctx, request{method: http.MethodDelete, path: roleBindingsPath(projectID, clusterID, namespace, role), body: subject}, nil)
+}
+
+// Addons. KKP only lets users who are not admins install the addons in its accessible addons list.
+
+func addonsPath(projectID, clusterID string) string {
+	return clusterPath(projectID, clusterID) + "/addons"
+}
+
+func (c *Client) ListAddons(ctx context.Context, projectID, clusterID string) ([]Addon, error) {
+	var out []Addon
+	return out, c.get(ctx, addonsPath(projectID, clusterID), &out)
+}
+
+func (c *Client) GetAddon(ctx context.Context, projectID, clusterID, name string) (*Addon, error) {
+	var out Addon
+	return &out, c.get(ctx, addonsPath(projectID, clusterID)+"/"+esc(name), &out)
+}
+
+func (c *Client) CreateAddon(ctx context.Context, projectID, clusterID, name string, spec AddonSpec) (*Addon, error) {
+	var out Addon
+	return &out, c.post(ctx, addonsPath(projectID, clusterID), Addon{ObjectMeta: ObjectMeta{Name: name}, Spec: spec}, &out)
+}
+
+// PatchAddon replaces the addon's variables and continuouslyReconcile with spec's; it does not merge them.
+func (c *Client) PatchAddon(ctx context.Context, projectID, clusterID, name string, spec AddonSpec) (*Addon, error) {
+	var out Addon
+	return &out, c.do(ctx, request{method: http.MethodPatch, path: addonsPath(projectID, clusterID) + "/" + esc(name),
+		body: Addon{ObjectMeta: ObjectMeta{Name: name}, Spec: spec}}, &out)
+}
+
+// DeleteAddon starts the deletion: KKP removes the addon's objects from the cluster before the addon is gone.
+func (c *Client) DeleteAddon(ctx context.Context, projectID, clusterID, name string) error {
+	return c.delete(ctx, addonsPath(projectID, clusterID)+"/"+esc(name), nil)
+}
+
+// Application installations.
+
+func appInstallsPath(projectID, clusterID string) string {
+	return clusterPath(projectID, clusterID) + "/applicationinstallations"
+}
+
+func appInstallPath(projectID, clusterID, namespace, name string) string {
+	return appInstallsPath(projectID, clusterID) + "/" + esc(namespace) + "/" + esc(name)
+}
+
+func (c *Client) GetApplicationInstallation(ctx context.Context, projectID, clusterID, namespace, name string) (*ApplicationInstallation, error) {
+	var out ApplicationInstallation
+	return &out, c.get(ctx, appInstallPath(projectID, clusterID, namespace, name), &out)
+}
+
+// CreateApplicationInstallation creates the installation's namespace in the cluster if needed. KKP's webhook
+// refuses an application or version that is not in the catalog.
+func (c *Client) CreateApplicationInstallation(ctx context.Context, projectID, clusterID string, body ApplicationInstallation) (*ApplicationInstallation, error) {
+	var out ApplicationInstallation
+	return &out, c.post(ctx, appInstallsPath(projectID, clusterID), body, &out)
+}
+
+// UpdateApplicationInstallation replaces the spec; labels and annotations of the object are not changed.
+func (c *Client) UpdateApplicationInstallation(ctx context.Context, projectID, clusterID string, body ApplicationInstallation) (*ApplicationInstallation, error) {
+	var out ApplicationInstallation
+	return &out, c.put(ctx, appInstallPath(projectID, clusterID, body.Namespace, body.Name), body, &out)
+}
+
+// DeleteApplicationInstallation starts the deletion: KKP uninstalls the application before the object is gone.
+func (c *Client) DeleteApplicationInstallation(ctx context.Context, projectID, clusterID, namespace, name string) error {
+	return c.delete(ctx, appInstallPath(projectID, clusterID, namespace, name), nil)
+}
+
 // Etcd backups of the cluster's control plane.
 
 func etcdBackupsPath(projectID, clusterID string) string {

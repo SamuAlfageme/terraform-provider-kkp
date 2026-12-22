@@ -14,6 +14,8 @@ Use it to declare:
 * **Clusters** ([`kkp_cluster`](resources/cluster.md)) and their worker nodes, **machine deployments** ([`kkp_machine_deployment`](resources/machine_deployment.md)). Supported cloud providers: OpenStack, AWS, Azure, Google Cloud, Hetzner and DigitalOcean.
 * **Service accounts** ([`kkp_service_account`](resources/service_account.md)) and their **API tokens** ([`kkp_service_account_token`](resources/service_account_token.md)).
 * **Service accounts in user clusters** ([`kkp_cluster_service_account`](resources/cluster_service_account.md)) with cluster role bindings and a kubeconfig, for clusters without admin kubeconfigs or OIDC.
+* **Access to user clusters** for users, groups and service accounts: cluster role bindings ([`kkp_cluster_role_binding`](resources/cluster_role_binding.md)) and role bindings in a namespace ([`kkp_role_binding`](resources/role_binding.md)).
+* **Addons** ([`kkp_addon`](resources/addon.md)) and **applications** from the KKP catalog ([`kkp_application_installation`](resources/application_installation.md)) in user clusters.
 * **Backups**: etcd backup schedules ([`kkp_etcd_backup_config`](resources/etcd_backup_config.md)) and, in the Enterprise Edition, backups of the workloads in user clusters ([`kkp_cluster_backup_storage_location`](resources/cluster_backup_storage_location.md), [`kkp_cluster_backup_schedule`](resources/cluster_backup_schedule.md)). See the [backup guide](guides/backups.md).
 
 Data sources look up datacenters, Kubernetes versions, projects and clusters, and fetch a cluster's admin kubeconfig for the `kubernetes` and `helm` providers.

@@ -311,6 +311,8 @@ func init() {
 
 	registerClusterRoutes()
 	registerClusterSARoutes()
+	registerRBACRoutes()
+	registerAddonRoutes()
 	registerBackupRoutes()
 }
 

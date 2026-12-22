@@ -359,6 +359,36 @@ type ClusterRoleUser struct {
 	Group                   string `json:"group,omitempty"`
 	ServiceAccount          string `json:"serviceAccount,omitempty"`
 	ServiceAccountNamespace string `json:"serviceAccountNamespace,omitempty"`
+	// OIDCGroup makes KKP add the cluster's OIDC groups prefix (e.g. "oidc:") to Group. Older KKP ignores it.
+	OIDCGroup bool `json:"oidcGroup,omitempty"`
+}
+
+// Subject kinds of a role binding.
+const (
+	SubjectUser           = "User"
+	SubjectGroup          = "Group"
+	SubjectServiceAccount = "ServiceAccount"
+)
+
+// Subject is a Kubernetes RBAC subject as KKP returns it in a binding.
+type Subject struct {
+	Kind      string `json:"kind"`
+	APIGroup  string `json:"apiGroup,omitempty"`
+	Name      string `json:"name"`
+	Namespace string `json:"namespace,omitempty"`
+}
+
+// ClusterRoleBinding is one of the bindings KKP manages in a user cluster (labelled component=userClusterBinding).
+type ClusterRoleBinding struct {
+	RoleRefName string    `json:"roleRefName"`
+	Subjects    []Subject `json:"subjects"`
+}
+
+// RoleBinding is a namespaced binding KKP manages in a user cluster.
+type RoleBinding struct {
+	Namespace   string    `json:"namespace"`
+	RoleRefName string    `json:"roleRefName"`
+	Subjects    []Subject `json:"subjects"`
 }
 
 // Permission scopes.
@@ -433,4 +463,77 @@ type ClusterBackupTemplate struct {
 
 type LabelSelector struct {
 	MatchLabels map[string]string `json:"matchLabels,omitempty"`
+}
+
+// Addon is a KKP addon installed in a user cluster. Its ID is its name.
+type Addon struct {
+	ObjectMeta
+	Spec AddonSpec `json:"spec"`
+}
+
+type AddonSpec struct {
+	// Variables are free-form values for the addon's manifest templates.
+	Variables map[string]any `json:"variables,omitempty"`
+	// ContinuouslyReconcile makes KKP undo changes made to the addon's objects in the cluster.
+	ContinuouslyReconcile bool `json:"continuouslyReconcile"`
+	IsDefault             bool `json:"isDefault,omitempty"`
+}
+
+// ApplicationInstallation installs an application from the KKP catalog (an ApplicationDefinition) in a user cluster.
+// Namespace is the namespace of the ApplicationInstallation object; Spec.Namespace is where the application goes.
+type ApplicationInstallation struct {
+	Name              string                      `json:"name"`
+	Namespace         string                      `json:"namespace"`
+	Labels            map[string]string           `json:"labels,omitempty"`
+	Annotations       map[string]string           `json:"annotations,omitempty"`
+	CreationTimestamp string                      `json:"creationTimestamp,omitempty"`
+	DeletionTimestamp string                      `json:"deletionTimestamp,omitempty"`
+	Spec              ApplicationInstallationSpec `json:"spec"`
+	Status            *ApplicationStatus          `json:"status,omitempty"`
+}
+
+type ApplicationInstallationSpec struct {
+	Namespace      AppNamespaceSpec `json:"namespace"`
+	ApplicationRef ApplicationRef   `json:"applicationRef"`
+	// ReconciliationInterval is a Go duration ("10m0s"); "0s" or empty means KKP does not reconcile on a timer.
+	ReconciliationInterval string         `json:"reconciliationInterval,omitempty"`
+	DeployOptions          *DeployOptions `json:"deployOptions,omitempty"`
+	// ValuesBlock is the Helm values as YAML. KKP turns the older "values" field into it and returns only this.
+	ValuesBlock string `json:"valuesBlock,omitempty"`
+}
+
+type AppNamespaceSpec struct {
+	Name        string            `json:"name"`
+	Create      bool              `json:"create"`
+	Labels      map[string]string `json:"labels,omitempty"`
+	Annotations map[string]string `json:"annotations,omitempty"`
+}
+
+type ApplicationRef struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+type DeployOptions struct {
+	Helm *HelmDeployOptions `json:"helm,omitempty"`
+}
+
+type HelmDeployOptions struct {
+	Wait      bool   `json:"wait,omitempty"`
+	Timeout   string `json:"timeout,omitempty"`
+	Atomic    bool   `json:"atomic,omitempty"`
+	EnableDNS bool   `json:"enableDNS,omitempty"`
+}
+
+type ApplicationStatus struct {
+	Method     string                 `json:"method,omitempty"`
+	Conditions []ApplicationCondition `json:"conditions,omitempty"`
+}
+
+// ApplicationCondition types include ManifestsRetrieved and Ready; Status is "True", "False" or "Unknown".
+type ApplicationCondition struct {
+	Type    string `json:"type"`
+	Status  string `json:"status"`
+	Reason  string `json:"reason,omitempty"`
+	Message string `json:"message,omitempty"`
 }

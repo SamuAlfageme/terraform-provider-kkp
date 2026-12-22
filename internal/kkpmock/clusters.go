@@ -275,6 +275,7 @@ func registerClusterRoutes() {
 			annotations[k] = v
 		}
 		c := &cluster{projectID: str(p.Obj, "id"), sshKeys: map[string]bool{}, mds: map[string]*md{}, sas: map[string]*clusterSA{}, bindings: newBindings(),
+			roleBindings: map[string]map[string]map[string]any{}, namespaces: newNamespaces(), addons: map[string]*child{}, apps: map[string]*child{},
 			etcdBackups: map[string]map[string]any{}, schedules: map[string]map[string]any{}}
 		c.Obj = map[string]any{"id": id, "name": in["name"], "type": "kubernetes", "creationTimestamp": now(),
 			"annotations": annotations, "spec": spec,

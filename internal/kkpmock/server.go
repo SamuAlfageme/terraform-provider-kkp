@@ -12,6 +12,11 @@
 //   - service account tokens cannot create projects;
 //   - a cluster service account's token secret is filled in one kubeconfig poll after it is created, and only
 //     cluster-admin, edit and view have bindings to add subjects to;
+//   - cluster role bindings exist only for the roles KKP manages; namespaced bindings are created on the first
+//     subject, for the namespace-admin/editor/viewer roles of an existing namespace; binding twice is a 400;
+//   - addons not in the accessible list are refused to users who are not admins; PATCH replaces their variables;
+//   - application installations must name an application and version of the catalog, and the API only
+//     returns valuesBlock; durations come back in Go's long form ("10m0s");
 //   - PATCH on an etcd backup config or a backup storage location replaces the spec instead of merging;
 //   - enabling backups on a cluster adds a system label and installs Velero, whose schedules are refused until then
 //     and gone when backups are disabled;
@@ -53,6 +58,8 @@ type Server struct {
 	LastDelete LastClusterDelete
 	// ClusterLabels are added to every new cluster, as a project portal does with app.kubernetes.io/managed-by.
 	ClusterLabels map[string]string
+	// OIDCGroupsPrefix is what KKP adds to a group bound with oidcGroup (e.g. "oidc:"); empty adds nothing.
+	OIDCGroupsPrefix string
 
 	projects map[string]*project
 	// tokens maps a bearer token to the project of the service account it belongs to ("" = admin user).
@@ -81,9 +88,15 @@ type cluster struct {
 	polls     int
 	deleting  int
 	mds       map[string]*md
-	// sas are the cluster service accounts by "<namespace>/<name>"; bindings map a cluster role to its subjects.
-	sas      map[string]*clusterSA
-	bindings map[string]map[string]bool
+	// sas are the cluster service accounts by "<namespace>/<name>"; bindings map a cluster role to its subjects
+	// by subjectKey, roleBindings a "<namespace>/<role>" to its subjects. namespaces exist in the user cluster.
+	sas          map[string]*clusterSA
+	bindings     map[string]map[string]map[string]any
+	roleBindings map[string]map[string]map[string]any
+	namespaces   map[string]bool
+	// addons by name; apps the application installations by "<namespace>/<name>".
+	addons map[string]*child
+	apps   map[string]*child
 	// etcdBackups are the etcd backup configs by ID; schedules the Velero schedules by name.
 	etcdBackups map[string]map[string]any
 	schedules   map[string]map[string]any
