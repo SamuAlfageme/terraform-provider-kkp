@@ -4,18 +4,13 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 )
 
 type clusterSA struct {
 	Obj map[string]any
 	// tokenPolls is how many kubeconfig requests still find the token secret empty.
 	tokenPolls int
-}
-
-// newBindings is what KKP's owner-binding-creator sets up in a new user cluster: one labelled binding per
-// cluster role it manages, which the API then adds subjects to.
-func newBindings() map[string]map[string]bool {
-	return map[string]map[string]bool{"cluster-admin": {}, "edit": {}, "view": {}}
 }
 
 // ClusterServiceAccountRoles returns the cluster roles a cluster service account is bound to, sorted.
@@ -32,7 +27,7 @@ func (s *Server) ClusterServiceAccountRoles(projectID, clusterID, namespace, nam
 	}
 	var roles []string
 	for role, subjects := range c.bindings {
-		if subjects[namespace+"/"+name] {
+		if _, ok := subjects[saKey(namespace, name)]; ok {
 			roles = append(roles, role)
 		}
 	}
@@ -92,8 +87,12 @@ func registerClusterSARoutes() {
 		if e != nil {
 			return 0, nil, e
 		}
+		// KKP removes the account from every binding before deleting it.
 		for _, subjects := range c.bindings {
-			delete(subjects, a[2]+"/"+a[3])
+			delete(subjects, saKey(a[2], a[3]))
+		}
+		for _, subjects := range c.roleBindings {
+			delete(subjects, saKey(a[2], a[3]))
 		}
 		delete(c.sas, a[2]+"/"+a[3])
 		return 200, nil, nil
@@ -134,46 +133,16 @@ users:
 		}
 		var out []any
 		for role, subjects := range c.bindings {
-			if subjects[a[2]+"/"+a[3]] {
+			if _, ok := subjects[saKey(a[2], a[3])]; ok {
 				out = append(out, map[string]any{"scope": "Cluster", "roleRefName": role, "namespace": ""})
 			}
 		}
+		for key, subjects := range c.roleBindings {
+			if _, ok := subjects[saKey(a[2], a[3])]; ok {
+				ns, role, _ := strings.Cut(key, "/")
+				out = append(out, map[string]any{"scope": "Namespace", "roleRefName": role, "namespace": ns})
+			}
+		}
 		return 200, out, nil
-	})
-
-	// Cluster role bindings: subjects are added to and removed from the binding KKP created for the role.
-	binding := func(s *Server, a args, b body, sa string) (map[string]bool, string, *apiErr) {
-		c, e := clusterOf(s, a, sa)
-		if e != nil {
-			return nil, "", e
-		}
-		name, ns := str(b, "serviceAccount"), str(b, "serviceAccountNamespace")
-		if name == "" || ns == "" {
-			return nil, "", fail(http.StatusBadRequest, "the mock only binds service accounts")
-		}
-		subjects, ok := c.bindings[a[2]]
-		if !ok {
-			return nil, "", fail(http.StatusInternalServerError, "the cluster role binding not found")
-		}
-		return subjects, ns + "/" + name, nil
-	}
-	handle("POST", cid+`/clusterroles/([^/]+)/clusterbindings`, func(s *Server, r *http.Request, a args, b body, sa string) (int, any, *apiErr) {
-		subjects, key, e := binding(s, a, b, sa)
-		if e != nil {
-			return 0, nil, e
-		}
-		if subjects[key] {
-			return 0, nil, fail(http.StatusBadRequest, "service account %s already connected to the cluster role %s", key, a[2])
-		}
-		subjects[key] = true
-		return 200, map[string]any{"roleRefName": a[2]}, nil
-	})
-	handle("DELETE", cid+`/clusterroles/([^/]+)/clusterbindings`, func(s *Server, r *http.Request, a args, b body, sa string) (int, any, *apiErr) {
-		subjects, key, e := binding(s, a, b, sa)
-		if e != nil {
-			return 0, nil, e
-		}
-		delete(subjects, key)
-		return 200, map[string]any{"roleRefName": a[2]}, nil
 	})
 }

@@ -38,6 +38,8 @@ resource "kkp_machine_deployment" "workers" {
 | SSH keys | [`kkp_ssh_key`](docs/resources/ssh_key.md) | – |
 | Service accounts and tokens | [`kkp_service_account`](docs/resources/service_account.md), [`kkp_service_account_token`](docs/resources/service_account_token.md) | – |
 | Service accounts in user clusters | [`kkp_cluster_service_account`](docs/resources/cluster_service_account.md) | – |
+| RBAC in user clusters | [`kkp_cluster_role_binding`](docs/resources/cluster_role_binding.md), [`kkp_role_binding`](docs/resources/role_binding.md) | – |
+| Addons and applications | [`kkp_addon`](docs/resources/addon.md), [`kkp_application_installation`](docs/resources/application_installation.md) | – |
 | Etcd backups | [`kkp_etcd_backup_config`](docs/resources/etcd_backup_config.md) | – |
 | User cluster backups (Enterprise Edition) | [`kkp_cluster_backup_storage_location`](docs/resources/cluster_backup_storage_location.md), [`kkp_cluster_backup_schedule`](docs/resources/cluster_backup_schedule.md) | – |
 | Project members | [`kkp_project_member`](docs/resources/project_member.md) | – |

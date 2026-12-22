@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Resource `kkp_cluster_backup_storage_location`: an S3 bucket for user cluster backups (Enterprise Edition).
 - Resource `kkp_cluster_backup_schedule`: scheduled backups of the workloads and volumes in a user cluster (Enterprise Edition).
 - Guide "Backing up clusters".
+- Resource `kkp_cluster_role_binding`: binds a user, a group (optionally with the cluster's OIDC groups prefix) or a service account to a cluster role in a user cluster.
+- Resource `kkp_role_binding`: binds a user, a group or a service account to a role in a namespace of a user cluster.
+- Resource `kkp_addon`: installs an addon in a user cluster, with its variables.
+- Resource `kkp_application_installation`: installs an application from the KKP catalog in a user cluster, with Helm values and deploy options.
 - `kkp_cluster`: `backup_storage_location` enables user cluster backups. If backups were enabled outside of the provider, set it before the next apply: leaving it out disables them.
 
 ### Fixed

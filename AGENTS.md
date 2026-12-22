@@ -60,6 +60,9 @@ These are mirrored in `internal/kkpmock`; keep the fake in sync when you add an 
 - Enabling backups on a cluster (`spec.backupConfig`) installs Velero asynchronously. Until then the schedule routes answer 500 "no matches for kind" or 404 `namespaces "velero" not found` (`client.IsVeleroMissing`). KKP labels the cluster `k8c.io/cluster-backup-installed`; never remove that label, or KKP will not uninstall Velero.
 - The `clusterbackup`, `clusterrestore` and `clusterbackupschedule` routes are not in swagger.json; see `routes_v2.go`. Schedules have no update route.
 - Every cloud's credentials are stripped from responses the same way. GCP's `serviceAccount` is the key JSON, base64 encoded.
+- Cluster role bindings: KKP keeps one labelled `ClusterRoleBinding` per managed cluster role (`cluster-admin`, `edit`, `view`, and roles labelled `component=userClusterRole`); binding to any other answers 500 "the cluster role binding not found". Namespaced `RoleBinding`s are created on the first subject; the role must exist in the namespace (KKP creates `namespace-admin`/`-editor`/`-viewer`). Binding a subject twice is a 400 "already connected". Unbind is a DELETE with a JSON body. `oidcGroup: true` makes newer KKP prefix the group (e.g. `oidc:`), so read the subject back from the bind response. There is no GET for one binding: list `/clusterbindings` or `/bindings`.
+- Addon ID is its name. Users who are not admins can only create the accessible addons. PATCH replaces `variables` and `continuouslyReconcile`. Deletion is asynchronous.
+- Application installations live at `.../applicationinstallations/{namespace}/{name}`. The body's `namespace` is where the object lives, `spec.namespace` where the app is deployed. The API accepts `values` but returns only `valuesBlock`; durations come back as `10m0s`. PUT replaces only the spec (not labels). The catalog webhook rejects unknown applications and versions. Deletion is asynchronous.
 - A machine deployment's cloud must be the cluster's, and the cluster's cloud block must be the datacenter's provider.
 
 ## Conventions
@@ -76,7 +79,7 @@ These are mirrored in `internal/kkpmock`; keep the fake in sync when you add an 
 
 ## Roadmap
 
-vSphere and KubeVirt clusters and machine deployments (the API shapes are in swagger.json under `CloudSpec` and `NodeCloudSpec`), cluster addons and applications, and group project bindings.
+vSphere and KubeVirt clusters and machine deployments (the API shapes are in swagger.json under `CloudSpec` and `NodeCloudSpec`), and group project bindings.
 
 ## Releasing
 
